@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mandalas</title>
+<meta name="theme-color" content="#7c4dff">
+<meta name="description" content="Pintá y coloreá cientos de mandalas. Fácil, divertido y sin internet.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mandalas">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="home" class="screen on">
+  <div class="hero"><canvas id="heroC" width="400" height="400"></canvas>
+    <div><h1>Mandalas</h1><p>Pintá, relajate y creá</p></div></div>
+  <div class="stats"><span>⭐ <b id="stStars">0</b><small>estrellas</small></span><span>🔥 <b id="stStreak">0</b><small>racha</small></span><span>🎨 <b id="stDone">0</b><small>terminados</small></span></div>
+  <div class="menu">
+    <button class="big" data-go="gal"><i>🌸</i><span>Modo libre<small>600 diseños para pintar a tu ritmo</small></span></button>
+    <button class="big" data-go="lv"><i>🏆</i><span>Desafíos<small>60 niveles · ganá estrellas</small></span></button>
+    <button class="big" id="dailyBtn"><i>📅</i><span>Mandala del día<small>Terminalo y sumá a tu racha</small></span></button>
+    <button class="big" data-go="works"><i>🖼️</i><span>Mis obras<small>Todo se guarda solo</small></span></button>
+  </div>
+  <label class="opt"><input type="checkbox" id="optSug"> Mostrar sugerencias de colores 💡</label>
+  <button id="install" class="pill" hidden>📲 Instalar app</button>
+  <p id="iosHint" class="hint" hidden>Para instalar en iPhone: tocá Compartir ⬆️ y luego “Agregar a inicio”.</p>
+</section>
+
+<section id="gal" class="screen">
+  <header class="bar"><button class="back">←</button><b>Modo libre</b><button class="pill" id="surprise">🎲 Sorprendeme</button></header>
+  <div class="tabs" id="galTabs"></div>
+  <div class="grid" id="galGrid"></div>
+</section>
+
+<section id="lv" class="screen">
+  <header class="bar"><button class="back">←</button><b>Desafíos</b><span class="pill">⭐ <span id="lvStars">0</span></span></header>
+  <p class="hint">⭐ Completalo · ⭐ Cumplí el reto · ⭐ Ganale al reloj</p>
+  <div class="grid lvgrid" id="lvGrid"></div>
+</section>
+
+<section id="works" class="screen">
+  <header class="bar"><button class="back">←</button><b>Mis obras</b><span></span></header>
+  <div class="grid" id="wkGrid"></div>
+</section>
+
+<section id="ed" class="screen">
+  <header class="bar ebar">
+    <button class="back">←</button>
+    <div class="ttl"><b id="edTitle"></b><div class="prog"><i id="progBar"></i></div></div>
+    <span id="progTxt">0%</span>
+    <button id="undo" title="Deshacer">↶</button><button id="redo" title="Rehacer">↷</button>
+    <button id="sugBtn" title="Sugerencia">💡</button><button id="shareBtn" title="Compartir">📤</button>
+  </header>
+  <div id="rule" class="rule" hidden></div>
+  <div id="stage">
+    <div id="board"><canvas id="paint" width="1024" height="1024"></canvas><canvas id="lines" width="1024" height="1024"></canvas></div>
+    <canvas id="sug" hidden></canvas>
+    <button id="fit" title="Centrar">⤢</button>
+    <div id="loading">Dibujando…</div>
+  </div>
+  <div id="panel">
+    <div class="tools" id="tools"></div>
+    <div class="row">
+      <label class="sz" id="szRow">Grosor<input type="range" id="size" min="3" max="70" value="18"></label>
+      <button class="tog" id="gradT">🌈 Degradé</button>
+      <button class="tog" id="symT">❄️ Simetría</button>
+    </div>
+    <div class="row">
+      <div class="slots"><button id="slotA" class="slot on">A</button><button id="slotB" class="slot" hidden>B</button></div>
+      <div class="paltabs" id="palTabs"></div>
+      <label class="picker" title="Elegir cualquier color">＋<input type="color" id="custom" value="#ff6b9d"></label>
+    </div>
+    <div class="sw" id="swatches"></div>
+  </div>
+</section>
+
+<div id="modal" hidden><div class="card" id="mcard"></div></div>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
