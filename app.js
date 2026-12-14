@@ -183,6 +183,7 @@ function drawSeg(a,b,id){const m=getMask(id);if(!m)return;const pad=size*1.3+6;
 function strokeStart(p){const id=idAt(p);if(id<1){stroke=null;return;}snapshot();const cs=[{a:0,id}];
  if(sym&&id>0){const n=Math.min(M.regs[id-1].sym,24);for(let k=1;k<n;k++){const a=k*2*Math.PI/n,j=idAt(rot(p,a));if(j>=0)cs.push({a,id:j});}}
  stroke={cs,last:p};if(tool!=='eraser'){cs.forEach(c=>markPainted(c.id));useColor();stats.tools.add(tool);}segAll(p,p);}
+function eraseZones(){pctx.globalCompositeOperation='destination-out';for(const c of stroke.cs){const m=getMask(c.id);if(m)pctx.drawImage(m.cv,m.x,m.y);painted.delete(c.id);}pctx.globalCompositeOperation='source-over';}
 function segAll(a,b){for(const c of stroke.cs)drawSeg(c.a?rot(a,c.a):a,c.a?rot(b,c.a):b,c.id);stroke.last=b;}
 
 const pool=[];function grab(){const c=pool.pop()||Object.assign(document.createElement('canvas'),{width:S,height:S}),x=c.getContext('2d');x.clearRect(0,0,S,S);x.drawImage(paint,0,0);return{img:c,painted:new Set(painted)};}
@@ -203,7 +204,7 @@ function updRule(){const el=$('#rule');if(!cur)return;const d=cur.desc;
 const view={s:1,x:0,y:0};let bs=300;
 function applyView(){board.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`;}
 function fitBoard(){const W=stage.clientWidth,H=stage.clientHeight;bs=Math.max(100,Math.min(W,H)-16);board.style.width=board.style.height=bs+'px';view.s=1;view.x=(W-bs)/2;view.y=(H-bs)/2;applyView();}
-function zoomAt(mx,my,ns){ns=Math.min(8,Math.max(.8,ns));const bx=(mx-view.x)/view.s,by=(my-view.y)/view.s;view.s=ns;view.x=mx-bx*ns;view.y=my-by*ns;applyView();}
+function zoomAt(mx,my,ns){ns=Math.min(5,Math.max(.8,ns));const bx=(mx-view.x)/view.s,by=(my-view.y)/view.s;view.s=ns;view.x=mx-bx*ns;view.y=my-by*ns;applyView();}
 const toCanvas=e=>{const r=paint.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*S,y:(e.clientY-r.top)/r.height*S};};
 const ptrs=new Map();let act=null,gest=null;
 stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sug,#fit'))return;if(stage.classList.contains('busy'))return;
@@ -212,22 +213,22 @@ stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sug,#fit'))return
   const [a,b]=[...ptrs.values()],sr=stage.getBoundingClientRect();gest={d0:Math.hypot(a.x-b.x,a.y-b.y),s0:view.s,bx:((a.x+b.x)/2-sr.left-view.x)/view.s,by:((a.y+b.y)/2-sr.top-view.y)/view.s};return;}
  if(ptrs.size>2)return;
  if(tool==='fill')act={type:'tap',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false,p:toCanvas(e)};
- else{act={type:'stroke'};strokeStart(toCanvas(e));}});
+ else{act={type:'stroke',sx:e.clientX,sy:e.clientY,moved:false};strokeStart(toCanvas(e));}});
 stage.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(gest&&ptrs.size>=2){const [a,b]=[...ptrs.values()],sr=stage.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y);view.s=Math.min(8,Math.max(.8,gest.s0*d/gest.d0));view.x=(a.x+b.x)/2-sr.left-gest.bx*view.s;view.y=(a.y+b.y)/2-sr.top-gest.by*view.s;applyView();return;}
+ if(gest&&ptrs.size>=2){const [a,b]=[...ptrs.values()],sr=stage.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y);view.s=Math.min(5,Math.max(.8,gest.s0*d/gest.d0));view.x=(a.x+b.x)/2-sr.left-gest.bx*view.s;view.y=(a.y+b.y)/2-sr.top-gest.by*view.s;applyView();return;}
  if(!act)return;
  if(act.type==='tap'){const dx=e.clientX-act.sx,dy=e.clientY-act.sy;if(Math.hypot(dx,dy)>10)act.moved=true;if(act.moved){view.x=act.vx+dx;view.y=act.vy+dy;applyView();}}
- else if(stroke){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of evs)segAll(stroke.last,toCanvas(ev));}});
+ else if(stroke){if(Math.hypot(e.clientX-act.sx,e.clientY-act.sy)>8)act.moved=true;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const ev of evs)segAll(stroke.last,toCanvas(ev));}});
 function endPtr(e,cancel){if(!ptrs.delete(e.pointerId))return;if(gest){if(ptrs.size<2)gest=null;act=null;return;}
  if(act&&act.type==='tap'&&!act.moved&&!cancel)doFill(act.p);
- if(act&&act.type==='stroke'&&stroke){stroke=null;after();}act=null;}
+ if(act&&act.type==='stroke'&&stroke){if(tool==='eraser'&&!act.moved&&!cancel)eraseZones();stroke=null;after();}act=null;}
 stage.addEventListener('pointerup',e=>endPtr(e,false));stage.addEventListener('pointercancel',e=>endPtr(e,true));
 stage.addEventListener('wheel',e=>{e.preventDefault();const sr=stage.getBoundingClientRect();zoomAt(e.clientX-sr.left,e.clientY-sr.top,view.s*(e.deltaY<0?1.15:1/1.15));},{passive:false});
 $('#fit').onclick=fitBoard;addEventListener('resize',()=>cur&&fitBoard());
 
 /* Panel de herramientas y colores */
 function buildPanel(){
- const tl=$('#tools');TOOLS.forEach(([id,ic,n])=>{const b=mk('button','',`${ic}<small>${n}</small>`);b.dataset.t=id;b.onclick=()=>{tool=id;syncPanel();};tl.append(b);});
+ const tl=$('#tools');TOOLS.forEach(([id,ic,n])=>{const b=mk('button','',`${ic}<small>${n}</small>`);b.dataset.t=id;b.onclick=()=>{tool=id;syncPanel();if(id==='eraser')toast('🧽 Tocá una zona para borrarla entera, o pasá el dedo para borrar de a poco');};tl.append(b);});
  const pt=$('#palTabs');PALS.forEach(([n,c],i)=>{const b=mk('button');b.title=n;b.style.background=`conic-gradient(${c.slice(0,6).join(',')},${c[0]})`;b.onclick=()=>{palIdx=i;syncPanel();};pt.append(b);});
  $('#size').oninput=e=>size=+e.target.value;
  $('#gradT').onclick=()=>{grad=!grad;if(!grad)slot='A';syncPanel();if(grad)toast('🌈 Elegí color A y color B, y tocá una zona');};
