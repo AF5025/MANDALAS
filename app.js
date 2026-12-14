@@ -140,7 +140,7 @@ function buildLayers(){
  for(let y=0,p=0;y<S;y++)for(let x=0;x<S;x++,p++){let id=dd[p*4]|(dd[p*4+1]<<8);if(id>=n)id=0;ids[p]=id;
   if(x<info.x0[id])info.x0[id]=x;if(x>info.x1[id])info.x1[id]=x;if(y<info.y0[id])info.y0[id]=y;if(y>info.y1[id])info.y1[id]=y;info.cnt[id]++;
   const rr=Math.hypot(x-C,y-C);if(rr<info.r0[id])info.r0[id]=rr;if(rr>info.r1[id])info.r1[id]=rr;}
- masks.clear();groups={};countable=new Set();
+ masks.clear();maskPx=0;groups={};countable=new Set();
  M.regs.forEach((g,i)=>{(groups[g.grp]=groups[g.grp]||[]).push(i+1);if(info.cnt[i+1]>=40)countable.add(i+1);});
 }
 let maskPx=0;
@@ -196,10 +196,10 @@ function eraseZones(){const m=stroke.m;if(m){pctx.globalCompositeOperation='dest
 
 const pool=[];function grab(){const c=pool.pop()||Object.assign(document.createElement('canvas'),{width:S,height:S}),x=c.getContext('2d');x.clearRect(0,0,S,S);x.drawImage(paint,0,0);return{img:c,painted:new Set(painted)};}
 function put(s){pctx.clearRect(0,0,S,S);pctx.drawImage(s.img,0,0);painted=s.painted;pool.push(s.img);}
-function snapshot(){undoS.push(grab());if(undoS.length>10)pool.push(undoS.shift().img);redoS.forEach(s=>pool.push(s.img));redoS=[];updUR();}
+function snapshot(){undoS.push(grab());if(undoS.length>6)pool.push(undoS.shift().img);redoS.forEach(s=>pool.push(s.img));redoS=[];updUR();}
 function swapState(from,to){const s=from.pop();if(!s)return;to.push(grab());put(s);after(true);}
 function updUR(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;}
-function after(keepRedo){dirty=true;updUR();updProg();clearTimeout(saveT);saveT=setTimeout(saveNow,2500);checkDone();}
+function after(keepRedo){dirty=true;updUR();updProg();clearTimeout(saveT);saveT=setTimeout(saveNow,6000);checkDone();}
 const pct=()=>countable.size?Math.round(painted.size/countable.size*100):0;
 function updProg(){const v=pct();$('#progBar').style.width=v+'%';$('#progTxt').textContent=v+'%';updRule();}
 function tgt(){return Math.max(2,Math.ceil(countable.size*3.5/60));}

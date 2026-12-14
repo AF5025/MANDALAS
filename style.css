@@ -6,7 +6,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .screen.on{display:block}
 #home{padding:20px 16px 40px;max-width:560px;margin:auto}
 .hero{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-.hero canvas{width:110px;height:110px;border-radius:50%;box-shadow:var(--sh);animation:spin 60s linear infinite}
+.hero canvas{width:110px;height:110px;border-radius:50%;box-shadow:var(--sh)}
 @keyframes spin{to{transform:rotate(360deg)}}
 h1{margin:0;font-size:34px;letter-spacing:-.5px;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{margin:2px 0 0;color:var(--mut)}
