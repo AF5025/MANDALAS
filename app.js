@@ -145,9 +145,9 @@ function buildLayers(){
 }
 function getMask(id){let m=masks.get(id);if(m){masks.delete(id);masks.set(id,m);return m;}if(!info.cnt[id])return null;
  const x0=Math.max(0,info.x0[id]-1),y0=Math.max(0,info.y0[id]-1),x1=Math.min(S-1,info.x1[id]+1),y1=Math.min(S-1,info.y1[id]+1),w=x1-x0+1,h=y1-y0+1;
- const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d'),im=c.createImageData(w,h),d=im.data;
- for(let y=0;y<h;y++){const Y=y+y0;for(let x=0;x<w;x++){const X=x+x0,p=Y*S+X;
-  if(ids[p]===id||(X>0&&ids[p-1]===id)||(X<S-1&&ids[p+1]===id)||(Y>0&&ids[p-S]===id)||(Y<S-1&&ids[p+S]===id))d[(y*w+x)*4+3]=255;}}
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d'),im=c.createImageData(w,h),d=new Uint32Array(im.data.buffer);
+ for(let y=0;y<h;y++){const Y=y+y0,row=Y*S;for(let x=0;x<w;x++){const X=x+x0,p=row+X;
+  if(ids[p]===id){d[y*w+x]=0xff000000;if(x>0)d[y*w+x-1]=0xff000000;if(x<w-1)d[y*w+x+1]=0xff000000;if(y>0)d[(y-1)*w+x]=0xff000000;if(y<h-1)d[(y+1)*w+x]=0xff000000;}}}
  c.putImageData(im,0,0);m={cv,x:x0,y:y0,w,h};masks.set(id,m);if(masks.size>60)masks.delete(masks.keys().next().value);return m;}
 function idAt(p){const X=Math.round(p.x),Y=Math.round(p.y);if(X<0||Y<0||X>=S||Y>=S)return -1;const v=new Map();let best=-1,bn=0;
  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const x=X+dx,y=Y+dy;if(x<0||y<0||x>=S||y>=S)continue;const id=ids[y*S+x],c=(v.get(id)||0)+(dx||dy?1:3);v.set(id,c);if(c>bn){bn=c;best=id;}}return best;}
@@ -155,9 +155,10 @@ const rot=(p,a)=>{const dx=p.x-C,dy=p.y-C,c=Math.cos(a),s=Math.sin(a);return{x:C
 
 function useColor(){stats.colors.add(colA);if(grad&&tool==='fill')stats.colors.add(colB);const rc=P.recent.filter(c=>c!==colA);rc.unshift(colA);P.recent=rc.slice(0,8);}
 function markPainted(id){if(countable.has(id))painted.add(id);}
+function clipMask(t,cv,x,y,w,h){t.save();t.beginPath();t.rect(0,0,w,h);t.clip();t.globalCompositeOperation='destination-in';t.drawImage(cv,x,y);t.restore();}
 function fillOne(id){const m=getMask(id);if(!m)return;const t=tctx;t.globalCompositeOperation='source-over';t.clearRect(0,0,m.w,m.h);
  if(grad){const g=t.createRadialGradient(C-m.x,C-m.y,info.r0[id],C-m.x,C-m.y,Math.max(info.r1[id],info.r0[id]+2));g.addColorStop(0,colA);g.addColorStop(1,colB);t.fillStyle=g;}else t.fillStyle=colA;
- t.fillRect(0,0,m.w,m.h);t.globalCompositeOperation='destination-in';t.drawImage(m.cv,0,0);t.globalCompositeOperation='source-over';
+ t.fillRect(0,0,m.w,m.h);clipMask(t,m.cv,0,0,m.w,m.h);
  pctx.drawImage(tmp,0,0,m.w,m.h,m.x,m.y,m.w,m.h);markPainted(id);}
 function doFill(p){const id=idAt(p);if(id<1)return;snapshot();const list=sym&&id>0?groups[M.regs[id-1].grp]:[id];list.forEach(fillOne);
  useColor();if(grad)stats.grads++;stats.tools.add('fill');after();}
@@ -177,17 +178,19 @@ const BR={
 function drawSeg(a,b,id){const m=getMask(id);if(!m)return;const pad=size*1.3+6;
  const x0=Math.max(Math.floor(Math.min(a.x,b.x)-pad),m.x),y0=Math.max(Math.floor(Math.min(a.y,b.y)-pad),m.y),x1=Math.min(Math.ceil(Math.max(a.x,b.x)+pad),m.x+m.w),y1=Math.min(Math.ceil(Math.max(a.y,b.y)+pad),m.y+m.h),w=x1-x0,h=y1-y0;
  if(w<=0||h<=0)return;const t=tctx;t.globalCompositeOperation='source-over';t.clearRect(0,0,w,h);t.save();t.beginPath();t.rect(0,0,w,h);t.clip();t.translate(-x0,-y0);BR[tool](t,a,b);t.restore();
- t.globalCompositeOperation='destination-in';t.drawImage(m.cv,m.x-x0,m.y-y0);t.globalCompositeOperation='source-over';
+ clipMask(t,m.cv,m.x-x0,m.y-y0,w,h);
  pctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over';pctx.drawImage(tmp,0,0,w,h,x0,y0,w,h);pctx.globalCompositeOperation='source-over';}
 function strokeStart(p){const id=idAt(p);if(id<1){stroke=null;return;}snapshot();const cs=[{a:0,id}];
  if(sym&&id>0){const n=Math.min(M.regs[id-1].sym,24);for(let k=1;k<n;k++){const a=k*2*Math.PI/n,j=idAt(rot(p,a));if(j>=0)cs.push({a,id:j});}}
  stroke={cs,last:p};if(tool!=='eraser'){cs.forEach(c=>markPainted(c.id));useColor();stats.tools.add(tool);}segAll(p,p);}
 function segAll(a,b){for(const c of stroke.cs)drawSeg(c.a?rot(a,c.a):a,c.a?rot(b,c.a):b,c.id);stroke.last=b;}
 
-function snapshot(){undoS.push({img:pctx.getImageData(0,0,S,S),painted:new Set(painted)});if(undoS.length>10)undoS.shift();redoS=[];updUR();}
-function swapState(from,to){const s=from.pop();if(!s)return;to.push({img:pctx.getImageData(0,0,S,S),painted:new Set(painted)});pctx.putImageData(s.img,0,0);painted=s.painted;after(true);}
+const pool=[];function grab(){const c=pool.pop()||Object.assign(document.createElement('canvas'),{width:S,height:S}),x=c.getContext('2d');x.clearRect(0,0,S,S);x.drawImage(paint,0,0);return{img:c,painted:new Set(painted)};}
+function put(s){pctx.clearRect(0,0,S,S);pctx.drawImage(s.img,0,0);painted=s.painted;pool.push(s.img);}
+function snapshot(){undoS.push(grab());if(undoS.length>10)pool.push(undoS.shift().img);redoS.forEach(s=>pool.push(s.img));redoS=[];updUR();}
+function swapState(from,to){const s=from.pop();if(!s)return;to.push(grab());put(s);after(true);}
 function updUR(){$('#undo').disabled=!undoS.length;$('#redo').disabled=!redoS.length;}
-function after(keepRedo){dirty=true;updUR();updProg();clearTimeout(saveT);saveT=setTimeout(saveNow,900);checkDone();}
+function after(keepRedo){dirty=true;updUR();updProg();clearTimeout(saveT);saveT=setTimeout(saveNow,2000);checkDone();}
 const pct=()=>countable.size?Math.round(painted.size/countable.size*100):0;
 function updProg(){const v=pct();$('#progBar').style.width=v+'%';$('#progTxt').textContent=v+'%';updRule();}
 function tgt(){return Math.max(2,Math.ceil(countable.size*3.5/60));}
@@ -205,7 +208,7 @@ const toCanvas=e=>{const r=paint.getBoundingClientRect();return{x:(e.clientX-r.l
 const ptrs=new Map();let act=null,gest=null;
 stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sug,#fit'))return;if(stage.classList.contains('busy'))return;
  stage.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptrs.size===2){if(act&&act.type==='stroke'&&stroke){const s=undoS.pop();if(s){pctx.putImageData(s.img,0,0);painted=s.painted;}stroke=null;}act=null;
+ if(ptrs.size===2){if(act&&act.type==='stroke'&&stroke){const s=undoS.pop();if(s)put(s);stroke=null;}act=null;
   const [a,b]=[...ptrs.values()],sr=stage.getBoundingClientRect();gest={d0:Math.hypot(a.x-b.x,a.y-b.y),s0:view.s,bx:((a.x+b.x)/2-sr.left-view.x)/view.s,by:((a.y+b.y)/2-sr.top-view.y)/view.s};return;}
  if(ptrs.size>2)return;
  if(tool==='fill')act={type:'tap',sx:e.clientX,sy:e.clientY,vx:view.x,vy:view.y,moved:false,p:toCanvas(e)};
@@ -249,7 +252,7 @@ function syncPanel(){
 async function openWork(desc){
  if(cur)await saveNow();
  show('ed');stage.classList.add('busy');$('#edTitle').textContent=desc.title;await new Promise(r=>setTimeout(r,30));
- M=generate(desc.seed,desc.style,desc.cx);buildLayers();pctx.clearRect(0,0,S,S);undoS=[];redoS=[];
+ M=generate(desc.seed,desc.style,desc.cx);buildLayers();pctx.clearRect(0,0,S,S);undoS.concat(redoS).forEach(s=>pool.push(s.img));undoS=[];redoS=[];
  const rec=await db.get(desc.key).catch(()=>null);
  cur={desc,done:false};painted=new Set();Object.assign(stats,{colors:new Set(),grads:0,tools:new Set(),elapsed:0});
  if(rec){if(rec.blob){const bm=await createImageBitmap(rec.blob);pctx.drawImage(bm,0,0);}painted=new Set((rec.painted||[]).filter(i=>countable.has(i)));
@@ -303,7 +306,8 @@ function renderHome(){$('#stStars').textContent=totalStars();$('#stDone').textCo
  const y=new Date(Date.now()-864e5),ys=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');
  $('#stStreak').textContent=P.last===today()||P.last===ys?P.streak:0;$('#optSug').checked=P.sug;}
 $('#optSug').onchange=e=>{P.sug=e.target.checked;saveP();};
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const c=e.target;setTimeout(()=>drawArt(c,generate(+c.dataset.seed,+c.dataset.st),null,280),0);}),{rootMargin:'300px'});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);thq.push(e.target);if(thq.length===1)requestAnimationFrame(thRun);}),{rootMargin:'300px'});
+const thq=[];function thRun(){const c=thq.shift();if(!c)return;if(c.isConnected)drawArt(c,generate(+c.dataset.seed,+c.dataset.st),null,240);if(thq.length)requestAnimationFrame(thRun);}
 let galSt=0;
 async function worksMap(){const m={};(await db.all().catch(()=>[])).forEach(w=>m[w.key]=w);return m;}
 async function renderGal(){const tabs=$('#galTabs');tabs.innerHTML='';
